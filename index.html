@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Potato Mode — Spud Launcher Arcade</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(circle at center, #231912 0%, #120c08 100%);
+      color: #ffe4b5;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    body.playing,
+    body.playing * {
+      cursor: none !important;
+    }
+
+    /* Subtle grid background */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image: 
+        linear-gradient(rgba(198, 139, 89, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(198, 139, 89, 0.06) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+    }
+
+    /* Start Screen Overlay */
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 12, 8, 0.85);
+      backdrop-filter: blur(6px);
+      z-index: 999999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #start-screen h1 {
+      font-size: clamp(2.5rem, 6vw, 4rem);
+      color: #f6e05e;
+      text-shadow: 0 4px 20px rgba(246, 224, 94, 0.3);
+      margin-bottom: 10px;
+    }
+
+    #start-screen p {
+      color: #cbd5e0;
+      max-width: 460px;
+      line-height: 1.5;
+      margin-bottom: 28px;
+      font-size: 1.05rem;
+    }
+
+    .btn-play {
+      background: #ed8936;
+      color: #1a202c;
+      border: 3px solid #fbd38d;
+      border-radius: 14px;
+      padding: 14px 36px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(237, 137, 54, 0.4);
+      transition: transform 0.15s, background 0.15s;
+    }
+
+    .btn-play:hover {
+      background: #f6ad55;
+      transform: scale(1.05);
+    }
+
+    /* Game Entities */
+    .pe {
+      position: fixed;
+      pointer-events: none;
+      z-index: 100;
+      user-select: none;
+      transform: translate(-50%, -50%);
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .pb {
+      background: rgba(30, 22, 15, 0.92);
+      color: #ffe4b5;
+      border: 2px solid #c68b59;
+      border-radius: 12px;
+      padding: 8px 14px;
+      font: 800 17px system-ui, sans-serif;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      transition: transform 0.12s, border-color 0.12s;
+    }
+
+    #shop {
+      font-size: 13px;
+      font-weight: 400;
+      min-width: 230px;
+    }
+
+    .shop-header {
+      font-size: 11px;
+      color: #d69e2e;
+      border-bottom: 1px solid rgba(198, 139, 89, 0.35);
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+
+    .sr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 4px;
+      border-radius: 6px;
+      opacity: 0.6;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .sr.r {
+      opacity: 1;
+      color: #f6e05e;
+      font-weight: 700;
+    }
+
+    .sr.o {
+      opacity: 0.85;
+      color: #68d391;
+      text-decoration: line-through;
+    }
+
+    .sk {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 11px;
+      margin-right: 6px;
+      font-weight: 700;
+    }
+
+    .controls-footer {
+      border-top: 1px solid rgba(198, 139, 89, 0.35);
+      margin-top: 6px;
+      padding-top: 6px;
+      font-size: 11px;
+      color: #cbd5e0;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+
+  <!-- Start Screen -->
+  <div id="start-screen">
+    <h1>🥔 POTATO MODE</h1>
+    <p>
+      Plant seedlings to grow potato ammo, blast wandering carrots, and upgrade your spinning spud launcher!
+    </p>
+    <button class="btn-play" id="start-btn">PLAY GAME</button>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" style="display: none;">
+    <div class="hud-row">
+      <div id="pH" class="pb">🥔 5</div>
+      <div id="cH" class="pb">🥕 0</div>
+    </div>
+    <div id="shop" class="pb">
+      <div class="shop-header">
+        <span>🛒 SHOP</span>
+        <span>[M] Hide</span>
+      </div>
+      <div id="s1" class="sr">
+        <span><span class="sk">Q</span>3-Way Spread</span>
+        <span>10 🥕</span>
+      </div>
+      <div id="s2" class="sr">
+        <span><span class="sk">E</span>Double Shot</span>
+        <span>25 🥕</span>
+      </div>
+      <div class="controls-footer">
+        <div><span class="sk">I</span> Plant Seed (10s grow)</div>
+        <div><span class="sk">Y</span> Spawn Carrot Target</div>
+        <div><span class="sk">LMB</span> Shoot (1 🥔)</div>
+        <div><span class="sk">RMB</span> Potato Rain (10 🥔)</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      let started = false;
+      let potatoes = 5; // Start with 5 potatoes so players can shoot immediately
+      let carrots = 0;
+      let hasTriple = false;
+      let hasDouble = false;
+      let shopOpen = true;
+      let autoSpawnTimer = null;
+
+      const W = window;
+      const D = document;
+      const B = D.body;
+      const M = Math;
+      const R = M.random;
+      const H = M.hypot;
+      const C = M.cos;
+      const S = M.sin;
+
+      let mx = W.innerWidth / 2;
+      let my = W.innerHeight / 2;
+      let angle = 0;
+      let recoil = 0;
+
+      const drops = [];
+      const projectiles = [];
+      const rain = [];
+      const targets = [];
+
+      const mk = (tag, cls, html) => {
+        const el = D.createElement(tag);
+        if (cls) el.className = cls;
+        if (html) el.innerHTML = html;
+        return el;
+      };
+
+      const startScreen = D.getElementById('start-screen');
+      const startBtn = D.getElementById('start-btn');
+      const hud = D.getElementById('hud');
+      const pH = D.getElementById('pH');
+      const cH = D.getElementById('cH');
+      const shop = D.getElementById('shop');
+      const s1 = D.getElementById('s1');
+      const s2 = D.getElementById('s2');
+
+      const launcherColor = () => (hasDouble ? '#63b3ed' : hasTriple ? '#f6e05e' : '#c68b59');
+      const canBuy = () => (carrots >= 10 && !hasTriple) || (carrots >= 25 && !hasDouble);
+
+      const updateShop = () => {
+        s1.className = 'sr' + (hasTriple ? ' o' : carrots >= 10 ? ' r' : '');
+        s1.lastElementChild.textContent = hasTriple ? 'OWNED' : '10 🥕';
+
+        s2.className = 'sr' + (hasDouble ? ' o' : carrots >= 25 ? ' r' : '');
+        s2.lastElementChild.textContent = hasDouble ? 'OWNED' : '25 🥕';
+      };
+
+      const updatePotatoes = (val) => {
+        potatoes += val;
+        pH.textContent = '🥔 ' + potatoes;
+        pH.style.borderColor = val < 0 ? '#fc8181' : '#68d391';
+        pH.style.transform = val < 0 ? 'scale(0.92)' : 'scale(1.18)';
+        setTimeout(() => {
+          pH.style.transform = '';
+          pH.style.borderColor = launcherColor();
+        }, 140);
+      };
+
+      const updateCarrots = (val) => {
+        carrots += val;
+        cH.textContent = '🥕 ' + carrots;
+        cH.style.borderColor = val < 0 ? '#fc8181' : canBuy() ? '#f6e05e' : '#ed8936';
+        cH.style.transform = val < 0 ? 'scale(0.92)' : 'scale(1.18)';
+        updateShop();
+        setTimeout(() => {
+          cH.style.transform = '';
+          cH.style.borderColor = canBuy() ? '#f6e05e' : '#c68b59';
+        }, 140);
+      };
+
+      const flashError = (el) => {
+        el.style.borderColor = '#e53e3e';
+        el.style.transform = 'translateX(-4px)';
+        setTimeout(() => (el.style.transform = 'translateX(4px)'), 50);
+        setTimeout(() => {
+          el.style.transform = '';
+          el.style.borderColor = el === pH ? launcherColor() : canBuy() ? '#f6e05e' : '#c68b59';
+        }, 110);
+      };
+
+      // Player Cursor & Launcher
+      const cursorEl = mk('div', 'pe', '🥔');
+      cursorEl.style.cssText = 'font-size:34px;transition:transform .08s;display:none;';
+
+      const launcherEl = mk(
+        'div',
+        'pe',
+        `<svg width="46" height="26" viewBox="0 0 46 26">
+          <rect x="4" y="5" width="32" height="16" rx="4" fill="#4a5568" stroke="#1a202c" stroke-width="2"/>
+          <rect x="33" y="3" width="8" height="20" rx="2" fill="#2d3748" stroke="#1a202c" stroke-width="2"/>
+          <rect x="12" y="5" width="6" height="16" fill="#ed8936"/>
+          <circle cx="10" cy="13" r="5" fill="#718096" stroke="#1a202c" stroke-width="2"/>
+        </svg>`
+      );
+      launcherEl.style.display = 'none';
+      B.append(cursorEl, launcherEl);
+
+      const fire = () => {
+        recoil = 12;
+        const angles = hasTriple ? [angle - 0.22, angle, angle + 0.22] : [angle];
+        angles.forEach((g) => {
+          const x = mx + C(g) * 46;
+          const y = my + S(g) * 46;
+          const q = mk('div', 'pe', '🥔');
+          q.style.cssText = `font-size:22px;left:${x}px;top:${y}px`;
+          B.appendChild(q);
+          projectiles.push({
+            e: q,
+            x,
+            y,
+            vx: C(g) * 13,
+            vy: S(g) * 13,
+            r: 0,
+            age: 0,
+          });
+        });
+      };
+
+      const spawnCarrot = () => {
+        const isBoss = R() < 0.1;
+        const x = 80 + R() * (W.innerWidth - 160);
+        const y = 80 + R() * (W.innerHeight - 160);
+        const c = mk('div', 'pe', '🥕');
+        c.style.cssText = `font-size:${isBoss ? 62 : 34}px;left:${x}px;top:${y}px;transition:transform .12s`;
+        B.appendChild(c);
+        targets.push({
